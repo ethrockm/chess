@@ -3,11 +3,11 @@ package websocket.messages;
 import chess.ChessGame;
 import java.util.Objects;
 
-public class LoadGameMessage {
+public class LoadGameMessage extends ServerMessage{
     public ChessGame game;
 
     public LoadGameMessage(ChessGame game){
-        super();
+        super(ServerMessageType.LOAD_GAME);
         this.game = game;
     }
 
@@ -16,13 +16,16 @@ public class LoadGameMessage {
         if (o == null || getClass() != o.getClass()) {
             return false;
         }
+        if (!super.equals(o)) {
+            return false;
+        }
         LoadGameMessage that = (LoadGameMessage) o;
         return Objects.equals(game, that.game);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hashCode(game);
+        return Objects.hash(super.hashCode(), game);
     }
 }
 
