@@ -15,9 +15,11 @@ import java.util.Map;
 public class Server {
     private UserService userService;
     private GameService gameService;
+    private ClearService clearService;
+    private WebSockeetHandler wsHandler;
     private final Gson gson = new Gson();
     private final Javalin javalin;
-    private ClearService clearService;
+
 
     public Server() {
 
@@ -27,6 +29,7 @@ public class Server {
             UserDAO userDAO = new SQLUserDAO();
             AuthDAO authDAO = new SQLAuthDAO();
             GameDAO gameDAO = new SQLGameDAO();
+            this.wsHandler = new WebSockeetHandler(authDAO,gameDAO);
             this.userService = new UserService(userDAO, authDAO);
             this.gameService = new GameService(gameDAO, authDAO);
             this.clearService = new ClearService(userDAO, gameDAO, authDAO);
@@ -42,6 +45,7 @@ public class Server {
         javalin.post("/game", this::createGameHandler);
         javalin.get("/game", this::listGameHandler);
         javalin.put("/game", this::joinGameHandler);
+        javalin.ws("/ws", wsHandler::configure);
 
         // Global Exception Handler
         // Global Exception Handler
