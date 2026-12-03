@@ -16,7 +16,7 @@ public class Server {
     private UserService userService;
     private GameService gameService;
     private ClearService clearService;
-    private WebSockeetHandler wsHandler;
+    private WebSocketHandler wsHandler;
     private final Gson gson = new Gson();
     private final Javalin javalin;
 
@@ -29,7 +29,7 @@ public class Server {
             UserDAO userDAO = new SQLUserDAO();
             AuthDAO authDAO = new SQLAuthDAO();
             GameDAO gameDAO = new SQLGameDAO();
-            this.wsHandler = new WebSockeetHandler(authDAO,gameDAO);
+            this.wsHandler = new WebSocketHandler(authDAO,gameDAO);
             this.userService = new UserService(userDAO, authDAO);
             this.gameService = new GameService(gameDAO, authDAO);
             this.clearService = new ClearService(userDAO, gameDAO, authDAO);
