@@ -176,7 +176,7 @@ public class WebSocketHandler {
 
         gameDAO.updateGame(game);
 
-        broadcastToGame(command.getGameID(), new LoadGameMessage(chessGame), null);
+        broadcastToGame(command.getGameID(), new LoadGameMessage(game.game()), null);
 
         String moveD = formatMove(username, move);
         broadcastToGame(command.getGameID(), new NotificationMessage(moveD), ctx);

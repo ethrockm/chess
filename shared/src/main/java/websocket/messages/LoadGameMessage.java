@@ -11,6 +11,10 @@ public class LoadGameMessage extends ServerMessage{
         this.game = game;
     }
 
+    public ChessGame getGame(){
+        return game;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) {

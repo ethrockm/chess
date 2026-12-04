@@ -2,6 +2,7 @@ package client;
 
 import chess.ChessGame;
 import model.AuthData;
+import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
@@ -125,32 +126,38 @@ public class ChessClient implements ServerMessageObserver{
     }
 
     private String helpJoinGame(String[] params) {
-        if(params.length != 2){
+        if (params.length != 2) {
             return "Expected: joingame <playerColor> <gameID>\n";
         }
 
         String playerColor = params[0].toUpperCase();
+        if (!playerColor.equals("WHITE") && !playerColor.equals("BLACK") && !playerColor.equals("OBSERVER")) {
+            return "Invalid color. Choose WHITE, BLACK, or OBSERVER.\n";
+        }
+
         int gameID;
         try {
             gameID = Integer.parseInt(params[1]);
         } catch (NumberFormatException e) {
-            return "Input formatted incorrectly";
+            return "Input formatted incorrectly.\n";
         }
 
         try {
-            if (!playerColor.equals("OBSERVER")){
-                serverFacade.joinGame(playerColor,gameID,authToken);
+            if (!playerColor.equals("OBSERVER")) {
+                serverFacade.joinGame(playerColor, gameID, authToken);
             }
 
-            this.currentGame = new ChessGame();
             this.isWhitePerspective = playerColor.equals("WHITE");
             this.inGame = true;
 
-            StringBuilder sb = new StringBuilder();
-            sb.append(String.format("Successfully joined game: %s.\n", gameID));
-            sb.append(BoardDrawer.drawBoard(currentGame.getBoard(), isWhitePerspective));
-            return sb.toString();
-        } catch (Exception e){
+            serverFacade.connectWebSocket(this);
+            UserGameCommand connectCommand = new UserGameCommand(
+                    UserGameCommand.CommandType.CONNECT, authToken, gameID);
+            serverFacade.sendCommand(connectCommand);
+
+            return String.format("Joined game %d as %s.\n", gameID, playerColor);
+        } catch (Exception e) {
+            this.inGame = false;
             return "Game joining failed: " + e.getMessage() + "\n";
         }
     }
@@ -232,7 +239,7 @@ public class ChessClient implements ServerMessageObserver{
         switch (message.getServerMessageType()) {
             case LOAD_GAME -> {
                 if(message instanceof LoadGameMessage loadGameMessage) {
-                    this.currentGame = loadGameMessage.game;
+                    this.currentGame = loadGameMessage.getGame();
                     System.out.println();
                     System.out.println(helpRedraw());
                     printPrompt();
@@ -241,14 +248,14 @@ public class ChessClient implements ServerMessageObserver{
             case NOTIFICATION -> {
                 if(message instanceof NotificationMessage notificationMessage) {
                     System.out.println();
-                    System.out.println(notificationMessage.message);
+                    System.out.println(notificationMessage.getMessage());
                     printPrompt();
                 }
             }
             case ERROR -> {
                 if (message instanceof ErrorMessage errorMessage) {
                     System.out.println();
-                    System.out.println(errorMessage.errorMessage);
+                    System.out.println(errorMessage.getErrorMessage());
                     printPrompt();
                 }
             }

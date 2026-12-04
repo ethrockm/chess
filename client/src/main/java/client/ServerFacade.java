@@ -1,5 +1,7 @@
 package client;
 
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializer;
 import model.AuthData;
 
 import java.io.InputStream;
@@ -7,12 +9,18 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.*;
 import com.google.gson.Gson;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
 
 import java.util.Collection;
 
 public class ServerFacade {
     private final String serverURL;
     private static final Gson gson = new Gson();
+    private WebsocketCommunicator wsCommunicator;
     public ServerFacade(int port){
         this.serverURL = "http://localhost:" + port;
     }
@@ -139,5 +147,38 @@ public class ServerFacade {
         if (http.getResponseCode() != 200){
             throw new Exception("Cannot clear");
         }
+    }
+
+    public void connectWebSocket(ServerMessageObserver observer) throws Exception {
+        this.wsCommunicator = new WebsocketCommunicator(serverURL, observer, createMessageGson());
+    }
+
+    public void sendCommand(UserGameCommand command) throws Exception {
+        if (wsCommunicator == null) {
+            throw new IllegalStateException("WebSocket is not connected");
+        }
+        wsCommunicator.sendCommand(command);
+    }
+
+    public void disconnectWebSocket() throws Exception {
+        if (wsCommunicator != null) {
+            wsCommunicator.close();
+            this.wsCommunicator = null;
+        }
+    }
+
+    private static Gson createMessageGson() {
+        GsonBuilder builder = new GsonBuilder();
+        JsonDeserializer<ServerMessage> deserializer = (json, typeOfT, context) -> {
+            String typeName = json.getAsJsonObject().get("serverMessageType").getAsString();
+            ServerMessage.ServerMessageType type = ServerMessage.ServerMessageType.valueOf(typeName);
+            return switch (type) {
+                case LOAD_GAME -> context.deserialize(json, LoadGameMessage.class);
+                case NOTIFICATION -> context.deserialize(json, NotificationMessage.class);
+                case ERROR -> context.deserialize(json, ErrorMessage.class);
+            };
+        };
+        builder.registerTypeAdapter(ServerMessage.class, deserializer);
+        return builder.create();
     }
 }

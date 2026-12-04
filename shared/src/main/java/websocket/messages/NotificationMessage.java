@@ -5,11 +5,15 @@ import chess.ChessGame;
 import java.util.Objects;
 
 public class NotificationMessage extends ServerMessage{
-    public String game;
+    public String message;
 
-    public NotificationMessage(String game){
+    public NotificationMessage(String message){
         super(ServerMessageType.NOTIFICATION);
-        this.game = game;
+        this.message = message;
+    }
+
+    public String getMessage() {
+        return message;
     }
 
     @Override
@@ -21,11 +25,11 @@ public class NotificationMessage extends ServerMessage{
             return false;
         }
         NotificationMessage that = (NotificationMessage) o;
-        return Objects.equals(game, that.game);
+        return Objects.equals(message, that.message);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), game);
+        return Objects.hash(super.hashCode(), message);
     }
 }

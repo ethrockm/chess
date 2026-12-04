@@ -32,14 +32,8 @@ public class WebsocketCommunicator extends Endpoint {
 
     @Override
     public void onOpen(Session session, EndpointConfig config) {
-
     }
 
-    @OnMessage
-    public void onMessage(String message) {
-        ServerMessage serverMessage = gson.fromJson(message, ServerMessage.class);
-        observer.notify(serverMessage);
-    }
     public void sendCommand(UserGameCommand command) throws IOException {
         session.getBasicRemote().sendText(gson.toJson(command));
     }
