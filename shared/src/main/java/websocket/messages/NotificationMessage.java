@@ -5,9 +5,9 @@ import chess.ChessGame;
 import java.util.Objects;
 
 public class NotificationMessage extends ServerMessage{
-    public ChessGame game;
+    public String game;
 
-    public NotificationMessage(ChessGame game){
+    public NotificationMessage(String game){
         super(ServerMessageType.NOTIFICATION);
         this.game = game;
     }

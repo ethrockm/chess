@@ -13,9 +13,12 @@ import io.javalin.websocket.WsContext;
 import io.javalin.websocket.WsMessageContext;
 import model.AuthData;
 import model.GameData;
+import service.GameService;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.util.Map;
@@ -82,13 +85,47 @@ public class WebSocketHandler {
     private void handleResign(WsMessageContext ctx, UserGameCommand command) {
     }
 
-    private void handleLeave(WsMessageContext ctx, UserGameCommand command) {
+    private void handleLeave(WsMessageContext ctx, UserGameCommand command) throws Exception{
+        AuthData auth = authenticate(command.getAuthToken());
+        GameData game = getGame(command.getGameID());
+
+        removeSession(command.getGameID(), ctx);
+
+        String username = auth.username();
+        String newWhite = username.equals(game.whiteUsername()) ? null : game.whiteUsername();
+        String newBlack = username.equals(game.blackUsername()) ? null : game.blackUsername();
+
+        if(newWhite != game.whiteUsername() || newBlack != game.blackUsername()) {
+            GameData updated = new GameData(game.GameID(), newWhite, newBlack, game.gameName(), game.game());
+            gameDAO.updateGame(updated);
+        }
+
+        broadcastToGame(command.getGameID(), new NotificationMessage(username + "Left the game."), ctx);
     }
 
     private void handleMakeMMove(WsMessageContext ctx, MakeMoveCommand command) {
     }
 
-    private void handleConnect(WsMessageContext ctx, UserGameCommand command) {
+    private void handleConnect(WsMessageContext ctx, UserGameCommand command) throws Exception{
+        AuthData auth = authenticate(command.getAuthToken());
+        GameData game = getGame(command.getGameID());
+
+        addSession(command.getGameID(), ctx);
+
+        sendToSession(ctx, new LoadGameMessage(game.game()));
+
+        String username = auth.username();
+        String roleText;
+        if(username.equals(game.whiteUsername())) {
+            roleText = "White";
+        } else if (username.equals(game.blackUsername())) {
+            roleText = "Black";
+        } else {
+            roleText = "an observer";
+        }
+
+        String msg = String.format("%s joined the game as %s.",username, roleText);
+        broadcastToGame(command.getGameID(), new NotificationMessage(msg), ctx);
     }
 
     // Helpers
