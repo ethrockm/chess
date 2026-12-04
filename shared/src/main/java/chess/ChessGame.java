@@ -11,13 +11,24 @@ import java.util.Objects;
  * signature of the existing methods.
  */
 public class ChessGame {
-TeamColor turn;
-ChessBoard board;
+    TeamColor turn;
+    ChessBoard board;
+    private boolean gameOver;
     public ChessGame() {
         turn = TeamColor.WHITE;
         board = new ChessBoard();
         board.resetBoard();
+        gameOver = false;
     }
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
+
+    public void setGameOver(boolean status){
+        this.gameOver = status;
+    }
+
 
     /**
      * @return Which team's turn it is

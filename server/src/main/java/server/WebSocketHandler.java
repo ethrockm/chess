@@ -1,5 +1,7 @@
 package server;
 
+import chess.ChessGame;
+import chess.ChessMove;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
@@ -21,7 +23,9 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import java.util.Collection;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -82,7 +86,27 @@ public class WebSocketHandler {
         }
     }
 
-    private void handleResign(WsMessageContext ctx, UserGameCommand command) {
+    private void handleResign(WsMessageContext ctx, UserGameCommand command) throws Exception {
+        AuthData auth = authenticate(command.getAuthToken());
+        GameData game = getGame(command.getGameID());
+        ChessGame chessGame = game.game();
+        String username = auth.username();
+
+        if (chessGame == null){
+            throw new IllegalArgumentException("Error: game missing");
+        }
+        if(Objects.equals(username, game.whiteUsername()) || Objects.equals(username, game.blackUsername())){
+            if(!chessGame.isGameOver()){
+                chessGame.setGameOver(true);
+                gameDAO.updateGame(game);
+                broadcastToGame(command.getGameID(), new NotificationMessage(username + " resigned"), null);
+            } else {
+                throw new IllegalArgumentException("Error: game is already over");
+            }
+        } else {
+            throw new IllegalArgumentException("Error: observer cannot resign");
+        }
+
     }
 
     private void handleLeave(WsMessageContext ctx, UserGameCommand command) throws Exception{
@@ -103,7 +127,43 @@ public class WebSocketHandler {
         broadcastToGame(command.getGameID(), new NotificationMessage(username + "Left the game."), ctx);
     }
 
-    private void handleMakeMMove(WsMessageContext ctx, MakeMoveCommand command) {
+    private void handleMakeMMove(WsMessageContext ctx, MakeMoveCommand command) throws Exception{
+        AuthData auth = authenticate(command.getAuthToken());
+        GameData game = getGame(command.getGameID());
+        ChessGame chessGame = game.game();
+
+        if(chessGame == null){
+            throw new IllegalArgumentException("Error: game missing");
+        }
+        if(chessGame.isGameOver()){
+            throw new IllegalArgumentException("Error: game is over");
+        }
+
+        String username = auth.username();
+        ChessGame.TeamColor playerColor;
+        if(username.equals(game.whiteUsername())){
+            playerColor = ChessGame.TeamColor.WHITE;
+        } else if(username.equals(game.blackUsername())){
+            playerColor = ChessGame.TeamColor.BLACK;
+        } else {
+            throw new IllegalArgumentException("Error: observers cannot make moves");
+        }
+
+        if(chessGame.getTeamTurn() != playerColor) {
+            throw new IllegalArgumentException("Error: it is not your turn");
+        }
+
+        ChessMove move = command.getMove();
+        if (move == null || move.getStartPosition() == null || move.getEndPosition() == null) {
+            throw new IllegalArgumentException("Error invalid move");
+        }
+
+        Collection<ChessMove> validMoves = chessGame.validMoves(move.getStartPosition());
+        if (validMoves == null || !validMoves.contains(move)) {
+            throw new IllegalArgumentException("Error: illegal move");
+        }
+
+
     }
 
     private void handleConnect(WsMessageContext ctx, UserGameCommand command) throws Exception{
