@@ -2,11 +2,15 @@ package client;
 
 import chess.ChessGame;
 import model.AuthData;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
 
 import java.util.Arrays;
 import java.util.Collection;
 
-public class ChessClient {
+public class ChessClient implements ServerMessageObserver{
 
     private String currentUser;
     private ChessGame currentGame;
@@ -49,7 +53,7 @@ public class ChessClient {
             }
             else {
                 return switch (cmd) {
-                    case "redraw" -> helpRedraw(params);
+                    case "redraw" -> helpRedraw();
                     case "leave" -> helpLeave(params);
                     case "quit" -> "quit";
                     case "help" -> help();
@@ -67,7 +71,10 @@ public class ChessClient {
         return "Left game\n";
     }
 
-    private String helpRedraw(String[] params) {
+    private String helpRedraw() {
+        if(currentGame == null){
+            return "No active game.\n";
+        }
         return BoardDrawer.drawBoard(currentGame.getBoard(), isWhitePerspective);
     }
 
@@ -214,5 +221,42 @@ public class ChessClient {
                 return "Use one of the following commands: redraw leave quit";
             }
         }
+    }
+
+    @Override
+    public void notify(ServerMessage message) {
+        if (message == null || message.getServerMessageType() == null) {
+            return;
+        }
+
+        switch (message.getServerMessageType()) {
+            case LOAD_GAME -> {
+                if(message instanceof LoadGameMessage loadGameMessage) {
+                    this.currentGame = loadGameMessage.game;
+                    System.out.println();
+                    System.out.println(helpRedraw());
+                    printPrompt();
+                }
+            }
+            case NOTIFICATION -> {
+                if(message instanceof NotificationMessage notificationMessage) {
+                    System.out.println();
+                    System.out.println(notificationMessage.message);
+                    printPrompt();
+                }
+            }
+            case ERROR -> {
+                if (message instanceof ErrorMessage errorMessage) {
+                    System.out.println();
+                    System.out.println(errorMessage.errorMessage);
+                    printPrompt();
+                }
+            }
+        }
+    }
+
+    private void printPrompt() {
+        System.out.print(">>> ");
+        System.out.flush();
     }
 }
