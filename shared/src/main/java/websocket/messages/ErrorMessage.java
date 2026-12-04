@@ -5,9 +5,9 @@ import chess.ChessGame;
 import java.util.Objects;
 
 public class ErrorMessage extends ServerMessage{
-    public ChessGame game;
+    public String game;
 
-    public ErrorMessage(ChessGame game){
+    public ErrorMessage(String game){
         super(ServerMessage.ServerMessageType.ERROR);
         this.game = game;
     }
