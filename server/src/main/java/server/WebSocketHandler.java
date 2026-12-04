@@ -2,6 +2,7 @@ package server;
 
 import chess.ChessGame;
 import chess.ChessMove;
+import chess.ChessPosition;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
@@ -23,10 +24,7 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
-import java.util.Collection;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class WebSocketHandler {
@@ -77,7 +75,7 @@ public class WebSocketHandler {
             }
             switch(command.getCommandType()){
                 case CONNECT -> handleConnect(ctx, command);
-                case MAKE_MOVE -> handleMakeMMove(ctx, (MakeMoveCommand) command);
+                case MAKE_MOVE -> handleMakeMove(ctx, (MakeMoveCommand) command);
                 case LEAVE -> handleLeave(ctx, command);
                 case RESIGN -> handleResign(ctx, command);
             }
@@ -127,7 +125,7 @@ public class WebSocketHandler {
         broadcastToGame(command.getGameID(), new NotificationMessage(username + "Left the game."), ctx);
     }
 
-    private void handleMakeMMove(WsMessageContext ctx, MakeMoveCommand command) throws Exception{
+    private void handleMakeMove(WsMessageContext ctx, MakeMoveCommand command) throws Exception{
         AuthData auth = authenticate(command.getAuthToken());
         GameData game = getGame(command.getGameID());
         ChessGame chessGame = game.game();
@@ -155,7 +153,7 @@ public class WebSocketHandler {
 
         ChessMove move = command.getMove();
         if (move == null || move.getStartPosition() == null || move.getEndPosition() == null) {
-            throw new IllegalArgumentException("Error invalid move");
+            throw new IllegalArgumentException("Error: invalid move");
         }
 
         Collection<ChessMove> validMoves = chessGame.validMoves(move.getStartPosition());
@@ -163,7 +161,47 @@ public class WebSocketHandler {
             throw new IllegalArgumentException("Error: illegal move");
         }
 
+        chessGame.makeMove(move);
 
+        ChessGame.TeamColor opponentColor = (playerColor == ChessGame.TeamColor.WHITE) ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE;
+        String opponentName = (opponentColor == ChessGame.TeamColor.WHITE) ? game.whiteUsername() : game.blackUsername();
+
+        boolean isCheckmate = chessGame.isInCheckmate(opponentColor);
+        boolean isStalemate = chessGame.isInStalemate(opponentColor);
+        boolean isCheck = !isCheckmate && chessGame.isInCheck(opponentColor);
+
+        if(isCheckmate || isStalemate){
+            chessGame.setGameOver(true);
+        }
+
+        gameDAO.updateGame(game);
+
+        broadcastToGame(command.getGameID(), new LoadGameMessage(chessGame), null);
+
+        String moveD = formatMove(username, move);
+        broadcastToGame(command.getGameID(), new NotificationMessage(moveD), ctx);
+
+        if(isCheckmate) {
+            String victim = (opponentName != null) ? opponentName : opponentColor.toString();
+            broadcastToGame(command.getGameID(), new NotificationMessage(victim + " is in checkmate. " + username + " wins!"), null);
+        } else if (isStalemate) {
+            broadcastToGame(command.getGameID(), new NotificationMessage("Game ended in stalemate."), null);
+        } else if (isCheck) {
+            String victim = (opponentName != null) ? opponentName : opponentColor.toString();
+            broadcastToGame(command.getGameID(), new NotificationMessage(victim + " is in check."), null);
+        }
+    }
+
+    private String formatMove(String username, ChessMove move){
+        String start = algebraic(move.getStartPosition());
+        String end = algebraic(move.getEndPosition());
+        String promo = (move.getPromotionPiece() != null) ? " (promoting to " + move.getPromotionPiece().name().toLowerCase() + ")" : "";
+        return username + " moved from " + start + " to " + end + promo + ".";
+    }
+
+    private String algebraic(ChessPosition pos){
+        char file = (char) ('a' + pos.getColumn() -1);
+        return "" + file + pos.getRow();
     }
 
     private void handleConnect(WsMessageContext ctx, UserGameCommand command) throws Exception{
