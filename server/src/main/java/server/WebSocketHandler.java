@@ -5,13 +5,18 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonObject;
 import dataaccess.AuthDAO;
+import dataaccess.DataAccessException;
 import dataaccess.GameDAO;
 import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
 import io.javalin.websocket.WsMessageContext;
+import model.AuthData;
+import model.GameData;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import websocket.messages.ServerMessage;
 
 import java.util.Map;
 import java.util.Set;
@@ -28,6 +33,114 @@ public class WebSocketHandler {
         this.authDAO = authDAO;
         this.gameDAO = gameDAO;
         this.gson = createCommandGson();
+    }
+
+    public void configure(WsConfig ws) {
+        ws.onMessage(this::handleMessage);
+        ws.onClose(this::removeSessionFromAllGames);
+        ws.onError(this::removeSessionFromAllGames);
+    }
+
+    public AuthData authenticate(String authToken) throws DataAccessException {
+        AuthData auth = authDAO.getAuth(authToken);
+        if(auth == null) {
+            throw new IllegalArgumentException("Error: unauthorized");
+        }
+        return auth;
+    }
+
+    private GameData getGame(Integer gameID) throws DataAccessException {
+        if(gameID == null) {
+            throw new IllegalArgumentException("Error: missing game ID");
+        }
+        GameData game = gameDAO.getGame(gameID);
+        if(game == null) {
+            throw new IllegalArgumentException("Error: game does not exist");
+        }
+        return game;
+    }
+
+    // Handlers
+    private void handleMessage(WsMessageContext ctx) {
+        try {
+            UserGameCommand command = gson.fromJson(ctx.message(), UserGameCommand.class);
+            if(command == null || command.getCommandType() == null){
+                sendError(ctx, "Error: invalid command payload");
+                return;
+            }
+            switch(command.getCommandType()){
+                case CONNECT -> handleConnect(ctx, command);
+                case MAKE_MOVE -> handleMakeMMove(ctx, (MakeMoveCommand) command);
+                case LEAVE -> handleLeave(ctx, command);
+                case RESIGN -> handleResign(ctx, command);
+            }
+        } catch (Exception e) {
+            sendError(ctx, "Error: " + e.getMessage());
+        }
+    }
+
+    private void handleResign(WsMessageContext ctx, UserGameCommand command) {
+    }
+
+    private void handleLeave(WsMessageContext ctx, UserGameCommand command) {
+    }
+
+    private void handleMakeMMove(WsMessageContext ctx, MakeMoveCommand command) {
+    }
+
+    private void handleConnect(WsMessageContext ctx, UserGameCommand command) {
+    }
+
+    // Helpers
+    public void sendError(WsContext ctx, String errorMessage) {
+        sendToSession(ctx, new ErrorMessage(errorMessage));
+    }
+
+    public void sendToSession(WsContext ctx, ServerMessage message) {
+        if(ctx.session.isOpen()){
+            try {
+                ctx.send(gson.toJson(message));
+            } catch (Exception e) {
+                // Do I need to add something here?
+            }
+        }
+    }
+
+    public void broadcastToGame(int gameID, ServerMessage message, WsContext excludeCtx) {
+        Set<WsContext> sessions = gameSessions.get(gameID);
+        if(sessions == null){
+            return;
+        }
+        String json = gson.toJson(message);
+        for(WsContext session : sessions) {
+            if(session.session.isOpen() && (excludeCtx == null || !session.equals(excludeCtx))) {
+                try {
+                    session.send(json);
+                } catch (Exception e) {
+                    // I don't think I need anything here
+                }
+            }
+        }
+    }
+
+    private void addSession(int gameID, WsContext ctx){
+        gameSessions.computeIfAbsent(gameID, k -> ConcurrentHashMap.newKeySet()).add(ctx);
+    }
+
+    private void removeSession(int gameID, WsContext ctx) {
+        Set<WsContext> sessions = gameSessions.get(gameID);
+        if(sessions != null){
+            sessions.remove(ctx);
+            if(sessions.isEmpty()){
+                gameSessions.remove(gameID);
+            }
+        }
+    }
+
+    private void removeSessionFromAllGames(WsContext ctx) {
+        for(Map.Entry<Integer, Set<WsContext>> entry : gameSessions.entrySet()){
+            entry.getValue().remove(ctx);
+        }
     }
 
     private Gson createCommandGson() {
@@ -48,18 +161,4 @@ public class WebSocketHandler {
         return builder.create();
     }
 
-    public void configure(WsConfig ws) {
-        ws.onMessage(this::handleMessage);
-        ws.onClose(this::removeSessionFromAllGames);
-        ws.onError(this::removeSessionFromAllGames);
-    }
-
-    private void removeSessionFromAllGames(WsContext ctx) {
-        for(Map.Entry<Integer, Set<WsContext>> entry : gameSessions.entrySet()) {
-            entry.getValue().remove(ctx);
-        }
-    }
-
-    private void handleMessage(WsMessageContext ctx) {
-    }
 }
