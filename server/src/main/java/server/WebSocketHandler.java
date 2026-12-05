@@ -41,6 +41,7 @@ public class WebSocketHandler {
     }
 
     public void configure(WsConfig ws) {
+        ws.onConnect(WsContext::enableAutomaticPings);
         ws.onMessage(this::handleMessage);
         ws.onClose(this::removeSessionFromAllGames);
         ws.onError(this::removeSessionFromAllGames);
@@ -288,15 +289,20 @@ public class WebSocketHandler {
         GsonBuilder builder = new GsonBuilder();
         JsonDeserializer<UserGameCommand> deserializer = (json, typeOfT, context) -> {
             JsonObject obj = json.getAsJsonObject();
-            String typeStr = obj.has("commandType") ? obj.get("commandType").getAsString() : null;
-            if(typeStr == null){
+            String typeStr = obj.has("commandType") && !obj.get("commandType").isJsonNull()
+                    ? obj.get("commandType").getAsString() : null;
+            if (typeStr == null) {
                 return null;
             }
             UserGameCommand.CommandType type = UserGameCommand.CommandType.valueOf(typeStr);
-            if(type == UserGameCommand.CommandType.MAKE_MOVE) {
+            if (type == UserGameCommand.CommandType.MAKE_MOVE) {
                 return context.deserialize(json, MakeMoveCommand.class);
             }
-            return context.deserialize(json, UserGameCommand.class);
+            String authToken = obj.has("authToken") && !obj.get("authToken").isJsonNull()
+                    ? obj.get("authToken").getAsString() : null;
+            Integer gameID = obj.has("gameID") && !obj.get("gameID").isJsonNull()
+                    ? obj.get("gameID").getAsInt() : null;
+            return new UserGameCommand(type, authToken, gameID);
         };
         builder.registerTypeAdapter(UserGameCommand.class, deserializer);
         return builder.create();
