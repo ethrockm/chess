@@ -2,7 +2,6 @@ package client;
 
 import com.google.gson.Gson;
 import jakarta.websocket.*;
-import server.Server;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 
