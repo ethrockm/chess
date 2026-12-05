@@ -22,7 +22,7 @@ public class Server {
 
 
     public Server() {
-
+        configureDatabase();
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
         // Initialize DAO and Service
         try {
@@ -34,7 +34,7 @@ public class Server {
             this.gameService = new GameService(gameDAO, authDAO);
             this.clearService = new ClearService(userDAO, gameDAO, authDAO);
         } catch (dataaccess.DataAccessException e) {
-            System.out.printf("Server failed to start: %s%n", e.getMessage());
+            throw new RuntimeException("Server failed to start: " + e.getMessage(), e);
         }
 
         // Register endpoints

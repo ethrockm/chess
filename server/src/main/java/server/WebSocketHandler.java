@@ -235,8 +235,11 @@ public class WebSocketHandler {
         if(ctx.session.isOpen()){
             try {
                 ctx.send(gson.toJson(message));
-            } catch (Exception e) {
-                // Do I need to add something here?
+            } catch (Throwable t) {
+                t.printStackTrace();
+                if (t instanceof Exception e){
+                    sendError(ctx, "Error: " + e.getMessage());
+                }
             }
         }
     }

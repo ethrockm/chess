@@ -24,12 +24,26 @@ public class WebsocketCommunicator extends Endpoint {
         this.session.addMessageHandler(new MessageHandler.Whole<String>(){
             @Override
             public void onMessage(String message){
-                ServerMessage serverMessage = gson.fromJson(message, ServerMessage.class);
-                observer.notify(serverMessage);
+                try {
+                    ServerMessage serverMessage = gson.fromJson(message, ServerMessage.class);
+                    if (observer != null) {
+                        observer.notify(serverMessage);
+                    }
+                } catch (Throwable t) {
+                    System.err.println("[WS onMessage error] raw:" + message);
+                    t.printStackTrace();
+                }
             }
         });
     }
 
+    @Override
+    public void onError(Session session, Throwable thr){
+        System.err.println("[WS onError]");
+        if (thr != null){
+            thr.printStackTrace();
+        }
+    }
     @Override
     public void onOpen(Session session, EndpointConfig config) {
     }
