@@ -5,15 +5,15 @@ import chess.ChessGame;
 import java.util.Objects;
 
 public class ErrorMessage extends ServerMessage{
-    public String errormessage;
+    public String errorMessage;
 
-    public ErrorMessage(String errormessage){
+    public ErrorMessage(String errorMessage){
         super(ServerMessage.ServerMessageType.ERROR);
-        this.errormessage = errormessage;
+        this.errorMessage = errorMessage;
     }
 
     public String getErrorMessage() {
-        return errormessage;
+        return errorMessage;
     }
 
     @Override
@@ -25,11 +25,11 @@ public class ErrorMessage extends ServerMessage{
             return false;
         }
         ErrorMessage that = (ErrorMessage) o;
-        return Objects.equals(errormessage, that.errormessage);
+        return Objects.equals(errorMessage, that.errorMessage);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), errormessage);
+        return Objects.hash(super.hashCode(), errorMessage);
     }
 }
