@@ -74,13 +74,13 @@ public class ChessClient implements ServerMessageObserver{
         if(params.length != 1){
             return "Expected: highlight <square>\n";
         }
-        if(currentGameID == null){
+        if(currentGame == null || currentGameID == null){
             return "No active game.\n";
         }
 
         chess.ChessPosition target = parsePosition(params[0]);
         if(target == null){
-            return "Invalid square. Use algebraic notation.";
+            return "Invalid square. Use algebraic notation.\n";
         }
         String boardStr = BoardDrawer.drawBoard(currentGame.getBoard(), isWhitePerspective);
         var validMoves = currentGame.validMoves(target);
@@ -102,7 +102,7 @@ public class ChessClient implements ServerMessageObserver{
         if(params.length != 0){
             return "Expected: resign\n";
         }
-        if(currentGameID == null){
+        if(currentGame == null || currentGameID == null){
             return "No active game.\n";
         }
         try {
@@ -173,18 +173,27 @@ public class ChessClient implements ServerMessageObserver{
         if(params.length != 0){
             return "Expected: leave\n";
         }
+        String message = "Left game.\n";
         try {
             if(currentGameID != null){
                 serverFacade.sendCommand(new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, currentGameID));
-                serverFacade.disconnectWebSocket();
             }
         } catch (Exception e) {
-            return "Error leaving game: " + e.getMessage() + "\n";
+            if (e.getMessage() != null && e.getMessage().toLowerCase().contains("closed")){
+                message = "Left game (connection already closed).\n";
+            } else {
+                message = "Error leaving game: " + e.getMessage() + "\n";
+            }
+        } finally {
+            try{
+                serverFacade.disconnectWebSocket();
+            } catch (Exception ignored){
+            }
+            this.currentGameID = null;
+            this.currentGame = null;
+            this.inGame = false;
         }
-        this.currentGameID = null;
-        this.currentGame = null;
-        this.inGame = false;
-        return "Left game\n";
+        return message;
     }
 
     private String helpRedraw() {
@@ -262,6 +271,7 @@ public class ChessClient implements ServerMessageObserver{
                 serverFacade.joinGame(playerColor, gameID, authToken);
             }
 
+            this.currentGame = new ChessGame();
             this.isWhitePerspective = playerColor.equals("WHITE");
             this.inGame = true;
             this.currentGameID = gameID;

@@ -34,7 +34,14 @@ public class WebsocketCommunicator extends Endpoint {
     public void onOpen(Session session, EndpointConfig config) {
     }
 
+    @Override
+    public void onClose(Session session, CloseReason closeReason) {
+        System.out.println("\n[WS closed] " + closeReason);
+    }
     public void sendCommand(UserGameCommand command) throws IOException {
+        if (session == null || !session.isOpen()){
+            throw new IOException("The connection has been closed.");
+        }
         session.getBasicRemote().sendText(gson.toJson(command));
     }
     public void close() throws IOException {

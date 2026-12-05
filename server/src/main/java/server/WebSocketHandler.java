@@ -117,12 +117,12 @@ public class WebSocketHandler {
         String newWhite = username.equals(game.whiteUsername()) ? null : game.whiteUsername();
         String newBlack = username.equals(game.blackUsername()) ? null : game.blackUsername();
 
-        if(newWhite != game.whiteUsername() || newBlack != game.blackUsername()) {
+        if(!Objects.equals(newWhite, game.whiteUsername()) || !Objects.equals(newBlack, game.blackUsername())) {
             GameData updated = new GameData(game.GameID(), newWhite, newBlack, game.gameName(), game.game());
             gameDAO.updateGame(updated);
         }
 
-        broadcastToGame(command.getGameID(), new NotificationMessage(username + "Left the game."), ctx);
+        broadcastToGame(command.getGameID(), new NotificationMessage(username + " Left the game."), ctx);
     }
 
     private void handleMakeMove(WsMessageContext ctx, MakeMoveCommand command) throws Exception{
@@ -273,8 +273,11 @@ public class WebSocketHandler {
     }
 
     private void removeSessionFromAllGames(WsContext ctx) {
-        for(Map.Entry<Integer, Set<WsContext>> entry : gameSessions.entrySet()){
-            entry.getValue().remove(ctx);
+        if (ctx == null){
+            return;
+        }
+        for(Integer gameID : new ArrayList<>(gameSessions.keySet())) {
+            removeSession(gameID, ctx);
         }
     }
 
